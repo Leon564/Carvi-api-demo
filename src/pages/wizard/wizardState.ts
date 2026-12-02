@@ -1,4 +1,4 @@
-import type { Booking, BookingInput, PaymentInput, Quote, Vehicle } from '../../api/types';
+import type { Address, Booking, BookingInput, IdentityDocumentType, PaymentInput, Place, Quote, Vehicle } from '../../api/types';
 import { defaultPeriod, type PeriodInput } from '../../lib/dates';
 import { newIdempotencyKey } from '../../lib/idempotency';
 import { rowsToMetadata, type MetadataRow } from '../../lib/metadata';
@@ -16,11 +16,26 @@ export interface CustomerForm {
   email: string;
   phone: string;
   country: string;
+  /** Where the customer lives; `SV` makes the identity check required. */
+  residenceCountry: string;
+  /** The partner's own identity check; sent only for residents. */
+  idDocumentType: IdentityDocumentType;
+  /** `datetime-local` value (local time of the browser). */
+  idVerifiedAt: string;
+  idReference: string;
   externalReference: string;
   pickup: string;
+  pickupMunicipality: string;
+  pickupLine: string;
   dropoff: string;
+  dropoffMunicipality: string;
+  dropoffLine: string;
   metadata: MetadataRow[];
 }
+
+/** A place that needs the exact address in the city. */
+export const needsAddress = (location: string): boolean => location === 'SAN_SALVADOR';
+export const isResident = (residenceCountry: string): boolean => residenceCountry.trim().toUpperCase() === 'SV';
 
 export interface WizardKeys { booking: string; confirm: string; cancel: string }
 
@@ -112,11 +127,26 @@ export function buildBookingInput(quote: Quote, customer: CustomerForm): Booking
       email: customer.email.trim(),
       phone: customer.phone.trim(),
       country: customer.country.trim().toUpperCase(),
+      residenceCountry: customer.residenceCountry.trim().toUpperCase(),
+      ...(isResident(customer.residenceCountry) ? { identityVerification: identityOf(customer) } : {}),
     },
-    pickup: { location: customer.pickup },
-    dropoff: { location: customer.dropoff },
+    pickup: placeOf(customer.pickup, { municipality: customer.pickupMunicipality, line: customer.pickupLine }),
+    dropoff: placeOf(customer.dropoff, { municipality: customer.dropoffMunicipality, line: customer.dropoffLine }),
     ...(metadata ? { metadata } : {}),
   };
+}
+
+function identityOf(customer: CustomerForm) {
+  const reference = customer.idReference.trim();
+  return {
+    documentType: customer.idDocumentType,
+    verifiedAt: new Date(customer.idVerifiedAt).toISOString(),
+    ...(reference ? { reference } : {}),
+  };
+}
+
+function placeOf(location: string, address: Address): Place {
+  return needsAddress(location) ? { location, address: { municipality: address.municipality, line: address.line.trim() } } : { location };
 }
 
 export const stepIndex = (step: Step): number => (step === 'done' ? STEPS.length : STEPS.findIndex((s) => s.id === step));

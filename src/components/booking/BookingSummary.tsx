@@ -1,9 +1,12 @@
-import type { Booking } from '../../api/types';
-import { placeLabel } from '../../api/types';
+import type { Booking, Place } from '../../api/types';
+import { documentTypeLabel, placeLabel } from '../../api/types';
 import { fmtDate, fmtDateTime } from '../../lib/dates';
 import { money, paymentStatusLabel } from '../../lib/format';
 import { StatusBadge } from '../StatusBadge';
 import { Badge } from '../ui';
+
+const placeText = (place: Place): string =>
+  place.address ? `${placeLabel(place.location)} (${place.address.line}, ${place.address.municipality})` : placeLabel(place.location);
 
 export function BookingSummary({ booking, showHeader = true }: { booking: Booking; showHeader?: boolean }) {
   return (
@@ -19,7 +22,14 @@ export function BookingSummary({ booking, showHeader = true }: { booking: Bookin
         <dt className="text-slate-500">Vehículo</dt><dd>{booking.vehicle.brand} {booking.vehicle.model} {booking.vehicle.year}</dd>
         <dt className="text-slate-500">Fechas</dt><dd>{fmtDate(booking.period.from)} {booking.period.startTime} → {fmtDate(booking.period.to)} {booking.period.endTime}</dd>
         <dt className="text-slate-500">Cliente</dt><dd>{booking.customer.fullName} · {booking.customer.email} · {booking.customer.phone} · {booking.customer.country}</dd>
-        <dt className="text-slate-500">Entrega / devolución</dt><dd>{placeLabel(booking.pickup.location)} → {placeLabel(booking.dropoff.location)}</dd>
+        <dt className="text-slate-500">Residencia</dt><dd>{booking.customer.residenceCountry ?? '—'}</dd>
+        <dt className="text-slate-500">Identidad</dt>
+        <dd>
+          {booking.customer.identityVerification
+            ? <>Verificada por ti · {documentTypeLabel(booking.customer.identityVerification.documentType)} · {fmtDateTime(booking.customer.identityVerification.verifiedAt)}{booking.customer.identityVerification.reference && ` · ref. ${booking.customer.identityVerification.reference}`}</>
+            : '—'}
+        </dd>
+        <dt className="text-slate-500">Entrega / devolución</dt><dd>{placeText(booking.pickup)} → {placeText(booking.dropoff)}</dd>
         <dt className="text-slate-500">Total de la renta</dt><dd>{money(booking.pricing.total)} {booking.pricing.currency}</dd>
         <dt className="text-slate-500">Lo que pagas a Carvi</dt><dd className="font-semibold text-carvi">{money(booking.pricing.amountDue)} {booking.pricing.currency}</dd>
         {booking.hold && booking.status === 'HOLD' && <><dt className="text-slate-500">En espera hasta</dt><dd>{fmtDateTime(booking.hold.expiresAt)}</dd></>}

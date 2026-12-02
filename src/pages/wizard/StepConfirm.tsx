@@ -1,15 +1,15 @@
-import { placeLabel, type Quote, type Vehicle } from '../../api/types';
+import { documentTypeLabel, placeLabel, type Quote, type Vehicle } from '../../api/types';
 import { ApiErrorBox } from '../../components/ApiErrorBox';
 import { MetadataTable } from '../../components/MetadataTable';
 import { Button, Card, Spinner } from '../../components/ui';
 import { useCountdown } from '../../lib/countdown';
-import type { PeriodInput } from '../../lib/dates';
+import { fmtDateTime, type PeriodInput } from '../../lib/dates';
 import { money } from '../../lib/format';
 import { needsRequote } from '../../lib/guidance';
 import { rowsToMetadata } from '../../lib/metadata';
 import { QuoteSummary } from './QuoteSummary';
 import type { BookingFlow } from './useBookingFlow';
-import type { CustomerForm } from './wizardState';
+import { isResident, needsAddress, type CustomerForm } from './wizardState';
 
 interface Props {
   vehicle: Vehicle;
@@ -37,8 +37,20 @@ export function StepConfirm({ vehicle, period, quote, customer, flow, onEdit, on
             <dt className="text-slate-500">Correo</dt><dd>{customer.email}</dd>
             <dt className="text-slate-500">Teléfono</dt><dd>{customer.phone}</dd>
             <dt className="text-slate-500">País</dt><dd>{customer.country.toUpperCase()}</dd>
-            <dt className="text-slate-500">Entrega</dt><dd>{placeLabel(customer.pickup)}</dd>
-            <dt className="text-slate-500">Devolución</dt><dd>{placeLabel(customer.dropoff)}</dd>
+            <dt className="text-slate-500">Residencia</dt><dd>{customer.residenceCountry.toUpperCase()}</dd>
+            {isResident(customer.residenceCountry) && (
+              <>
+                <dt className="text-slate-500">Identidad</dt>
+                <dd>
+                  {documentTypeLabel(customer.idDocumentType)} verificado el {fmtDateTime(new Date(customer.idVerifiedAt).toISOString())}
+                  {customer.idReference.trim() && ` · ref. ${customer.idReference.trim()}`}
+                </dd>
+              </>
+            )}
+            <dt className="text-slate-500">Entrega</dt>
+            <dd>{placeLabel(customer.pickup)}{needsAddress(customer.pickup) && ` · ${customer.pickupLine.trim()}, ${customer.pickupMunicipality}`}</dd>
+            <dt className="text-slate-500">Devolución</dt>
+            <dd>{placeLabel(customer.dropoff)}{needsAddress(customer.dropoff) && ` · ${customer.dropoffLine.trim()}, ${customer.dropoffMunicipality}`}</dd>
             <dt className="text-slate-500">Tu referencia</dt><dd>{customer.externalReference || <span className="text-slate-400">—</span>}</dd>
           </dl>
         </section>

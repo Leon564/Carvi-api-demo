@@ -11,9 +11,17 @@ const customer: CustomerForm = {
   email: 'ana@example.com',
   phone: '+50370001234',
   country: 'sv',
+  residenceCountry: 'sv',
+  idDocumentType: 'NATIONAL_ID',
+  idVerifiedAt: '2026-11-23T15:00',
+  idReference: ' kyc_1 ',
   externalReference: '',
   pickup: 'AIRPORT',
+  pickupMunicipality: 'San Salvador',
+  pickupLine: '',
   dropoff: 'SAN_SALVADOR',
+  dropoffMunicipality: 'Santa Tecla',
+  dropoffLine: ' Col. Utila, calle 3, casa 4 ',
   metadata: [{ key: 'agent', value: 'laura' }, { key: 'pax', value: '2' }, { key: '', value: '' }],
 };
 
@@ -86,14 +94,33 @@ describe('wizardReducer', () => {
 });
 
 describe('buildBookingInput', () => {
-  it('trims, upper-cases the country, omits an empty reference and types the metadata', () => {
+  it('trims, upper-cases the countries, omits an empty reference and types the metadata', () => {
     expect(buildBookingInput(quote, customer)).toEqual({
       quoteId: 'q1',
-      customer: { fullName: 'Ana Demo', email: 'ana@example.com', phone: '+50370001234', country: 'SV' },
+      customer: {
+        fullName: 'Ana Demo',
+        email: 'ana@example.com',
+        phone: '+50370001234',
+        country: 'SV',
+        residenceCountry: 'SV',
+        identityVerification: { documentType: 'NATIONAL_ID', verifiedAt: new Date('2026-11-23T15:00').toISOString(), reference: 'kyc_1' },
+      },
       pickup: { location: 'AIRPORT' },
-      dropoff: { location: 'SAN_SALVADOR' },
+      dropoff: { location: 'SAN_SALVADOR', address: { municipality: 'Santa Tecla', line: 'Col. Utila, calle 3, casa 4' } },
       metadata: { agent: 'laura', pax: 2 },
     });
+  });
+  it('sends no identity check for a non-resident and no empty reference', () => {
+    const input = buildBookingInput(quote, { ...customer, residenceCountry: 'us' });
+    expect(input.customer.residenceCountry).toBe('US');
+    expect(input.customer).not.toHaveProperty('identityVerification');
+    const resident = buildBookingInput(quote, { ...customer, idReference: '  ' });
+    expect(resident.customer.identityVerification).not.toHaveProperty('reference');
+  });
+  it('sends the address only for SAN_SALVADOR', () => {
+    const input = buildBookingInput(quote, { ...customer, pickup: 'SAN_SALVADOR', pickupLine: 'Calle 1, casa 2', dropoff: 'AIRPORT' });
+    expect(input.pickup).toEqual({ location: 'SAN_SALVADOR', address: { municipality: 'San Salvador', line: 'Calle 1, casa 2' } });
+    expect(input.dropoff).toEqual({ location: 'AIRPORT' });
   });
   it('omits metadata when there are no rows', () => {
     const input = buildBookingInput(quote, { ...customer, externalReference: 'REF-1', metadata: [] });
